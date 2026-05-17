@@ -45,11 +45,6 @@ int main() {
 			break;
 		}
 
-		for (int i = 0; i < bytesReceived; ++i) {
-			std::cout << buffer[i];
-		}
-		std::cout << std::endl;
-
 		char* method = buffer;
 		char* methodEnd = strchr(buffer, ' ');
 		*methodEnd = '\0';
@@ -77,7 +72,17 @@ int main() {
 			continue;
 		}
 
+		const char* const response =
+			"HTTP/1.1 200 OK\r\n"
+			"Content-Type: text/html\r\n"
+			"\r\n"
+			"<b>Hi there</b>";
+		int bytesSent = send(clientSocket, response, strlen(response), 0);
 		close(clientSocket);
+		if (bytesSent == -1) {
+			std::cout << "Error when sending on client socket: " << std::strerror(errno) << std::endl;
+			break;
+		}
 	}
 
 	close(serverSocket);
