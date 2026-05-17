@@ -31,7 +31,6 @@ int main() {
 
 	std::cout << "Listening on port 8000" << std::endl;
 	
-	char buffer[RECV_BUFFER_SIZE] = {0};
 	while (true) {
 		int clientSocket = accept(serverSocket, nullptr, nullptr);
 		if (clientSocket == -1) {
@@ -39,6 +38,7 @@ int main() {
 			break;
 		}
 
+		char buffer[RECV_BUFFER_SIZE] = {0};
 		int bytesReceived = recv(clientSocket, buffer, RECV_BUFFER_SIZE, 0);
 		if (bytesReceived == -1) {
 			std::cout << "Error when receiving on client socket: " << std::strerror(errno) << std::endl;
@@ -50,9 +50,21 @@ int main() {
 		}
 		std::cout << std::endl;
 
+		char* method = buffer;
 		char* methodEnd = strchr(buffer, ' ');
 		*methodEnd = '\0';
-		if (strcmp(buffer, "GET") != 0) {
+
+		char* resource = methodEnd + 2;
+		char* resourceEnd = strchr(resource, ' ');
+		*resourceEnd = '\0';
+
+		char* version = resourceEnd + 1;
+		char* versionEnd = strchr(version, '\r');
+		*versionEnd = '\0';
+
+		std::cout << "Request received: " << method << " /" << resource << " " << version << std::endl;
+
+		if (strcmp(method, "GET") != 0) {
 			const char* const response =
 				"HTTP/1.1 405 Method Not Allowed\r\n"
 				"Content-Length: 0\r\n\r\n";
@@ -64,11 +76,6 @@ int main() {
 			}
 			continue;
 		}
-
-		char* resource = buffer + 5;
-		char* end = strchr(resource, ' ');
-		*end = '\0';
-		std::cout << resource << std::endl;
 
 		close(clientSocket);
 	}
