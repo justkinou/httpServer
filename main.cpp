@@ -56,8 +56,12 @@ int main() {
 			const char* const response =
 				"HTTP/1.1 405 Method Not Allowed\r\n"
 				"Content-Length: 0\r\n\r\n";
-			send(clientSocket, response, strlen(response), 0);
+			int bytesSent = send(clientSocket, response, strlen(response), 0);
 			close(clientSocket);
+			if (bytesSent == -1) {
+				std::cout << "Error when sending on client socket: " << std::strerror(errno) << std::endl;
+				break;
+			}
 			continue;
 		}
 
