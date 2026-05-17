@@ -28,6 +28,8 @@ int main() {
 		std::cout << "Error when listening on socket: " << std::strerror(errno) << std::endl;
 		return 1;
 	}
+
+	std::cout << "Listening on port 8000" << std::endl;
 	
 	char buffer[RECV_BUFFER_SIZE] = {0};
 	while (true) {
@@ -51,16 +53,18 @@ int main() {
 		char* methodEnd = strchr(buffer, ' ');
 		*methodEnd = '\0';
 		if (strcmp(buffer, "GET") != 0) {
-			send(clientSocket, "Method not allowed", strlen("Method not allowed"), 0);
+			const char* const response =
+				"HTTP/1.1 405 Method Not Allowed\r\n"
+				"Content-Length: 0\r\n\r\n";
+			send(clientSocket, response, strlen(response), 0);
 			close(clientSocket);
 			continue;
 		}
 
-		/*char* resource = buffer + 5;*/
-		/*char* end = strchr(resource, ' ');*/
-		/**end = '\0';*/
-		/*std::cout << resource << std::endl;*/
-
+		char* resource = buffer + 5;
+		char* end = strchr(resource, ' ');
+		*end = '\0';
+		std::cout << resource << std::endl;
 
 		close(clientSocket);
 	}
