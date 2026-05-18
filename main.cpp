@@ -5,6 +5,7 @@
 #include <cerrno>
 #include <cstring>
 #include <unistd.h>
+#include "http.h"
 
 #define RECV_BUFFER_SIZE	256
 
@@ -42,7 +43,8 @@ int main() {
 		int bytesReceived = recv(clientSocket, buffer, RECV_BUFFER_SIZE, 0);
 		if (bytesReceived == -1) {
 			std::cout << "Error when receiving on client socket: " << std::strerror(errno) << std::endl;
-			break;
+			close(clientSocket);
+			continue;
 		}
 
 		char* method = buffer;
@@ -60,29 +62,17 @@ int main() {
 		std::cout << "Request received: " << method << " /" << resource << " " << version << std::endl;
 
 		if (strcmp(method, "GET") != 0) {
-			const char* const response =
-				"HTTP/1.1 405 Method Not Allowed\r\n"
-				"Content-Length: 0\r\n\r\n";
-			int bytesSent = send(clientSocket, response, strlen(response), 0);
-			close(clientSocket);
-			if (bytesSent == -1) {
-				std::cout << "Error when sending on client socket: " << std::strerror(errno) << std::endl;
-				break;
+			if (sendStatusCodeResponse(clientSocket, 405) == -1) {
+				std::cout << "Error when sending status code response: " << std::strerror(errno) << std::endl;
 			}
+			close(clientSocket);
 			continue;
 		}
 
-		const char* const response =
-			"HTTP/1.1 200 OK\r\n"
-			"Content-Type: text/html\r\n"
-			"\r\n"
-			"<b>Hi there</b>";
-		int bytesSent = send(clientSocket, response, strlen(response), 0);
-		close(clientSocket);
-		if (bytesSent == -1) {
-			std::cout << "Error when sending on client socket: " << std::strerror(errno) << std::endl;
-			break;
+		if (sendFileContentResponse(clientSocket, nullptr) == -1) {
+			std::cout << "Error when sending file content: " << std::strerror(errno) << std::endl;
 		}
+		close(clientSocket);
 	}
 
 	close(serverSocket);
