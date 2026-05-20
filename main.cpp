@@ -79,7 +79,7 @@ int main() {
 		}
 
 		std::string resourceFilename = std::format("data/{}.txt", resource);
-		if (sendFileContentResponse(clientSocket, resourceFilename.c_str()) == -1) {
+		if (sendPageResponse(clientSocket, resourceFilename.c_str()) == -1) {
 			std::cout << "Error when sending file content: " << std::strerror(errno) << std::endl;
 		}
 		close(clientSocket);
