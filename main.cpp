@@ -7,8 +7,12 @@
 #include <cstring>
 #include <unistd.h>
 #include "http.h"
+#include <fstream>
 
 #define RECV_BUFFER_SIZE	256
+
+std::vector<std::string> extractResources(char* resources);
+bool checkIfFileExists(std::string filename);
 
 int main() {
 	struct sockaddr_in addr;
@@ -52,15 +56,15 @@ int main() {
 		char* methodEnd = strchr(buffer, ' ');
 		*methodEnd = '\0';
 
-		char* resource = methodEnd + 2;
-		char* resourceEnd = strchr(resource, ' ');
-		*resourceEnd = '\0';
+		char* resources = methodEnd + 2;
+		char* resourcesEnd = strchr(resources, ' ');
+		*resourcesEnd = '\0';
 
-		char* version = resourceEnd + 1;
+		char* version = resourcesEnd + 1;
 		char* versionEnd = strchr(version, '\r');
 		*versionEnd = '\0';
 
-		std::cout << "Request received: " << method << " /" << resource << " " << version << std::endl;
+		std::cout << "Request received: " << method << " /" << resources << " " << version << std::endl;
 
 		if (strcmp(method, "GET") != 0) {
 			if (sendStatusCodeResponse(clientSocket, 405) == -1) {
@@ -70,7 +74,23 @@ int main() {
 			continue;
 		}
 
-		if (strlen(resource) == 0) {
+		if (strcmp(resources, "index.js") == 0) {
+			std::string resource = std::format("data/{}", resources);
+			if (!checkIfFileExists(resource)) {
+				if (sendStatusCodeResponse(clientSocket, 404) == -1) {
+					std::cout << "Error when sending status code response: " << std::strerror(errno) << std::endl;
+				}
+			} else {
+				if (sendJSResponse(clientSocket, resource) == -1) {
+					std::cout << "Error when sending js response: " << std::strerror(errno) << std::endl;
+				}
+			}
+			close(clientSocket);
+			continue;
+		}
+
+		std::vector<std::string> resourcesVector = extractResources(resources);
+		if (resourcesVector.empty()) {
 			if (sendStatusCodeResponse(clientSocket, 404) == -1) {
 				std::cout << "Error when sending status code response: " << std::strerror(errno) << std::endl;
 			}
@@ -78,13 +98,30 @@ int main() {
 			continue;
 		}
 
-		std::string resourceFilename = std::format("data/{}.txt", resource);
-		if (sendPageResponse(clientSocket, resourceFilename.c_str()) == -1) {
-			std::cout << "Error when sending file content: " << std::strerror(errno) << std::endl;
+		if (sendHTMLResponse(clientSocket, resourcesVector) == -1) {
+			std::cout << "Error when sending html response: " << std::strerror(errno) << std::endl;
 		}
 		close(clientSocket);
 	}
 
 	close(serverSocket);
 	return 0;
+}
+
+std::vector<std::string> extractResources(char* resources) {
+	std::vector<std::string> resourcesVector;
+	char* token = strtok(resources, "_");
+	while (token != nullptr) {
+		std::string resource = std::format("data/{}.txt", token);
+		token = strtok(nullptr, "_");
+		if (checkIfFileExists(resource)) {
+			resourcesVector.push_back(resource);
+		}
+	}
+	return resourcesVector;
+}
+
+bool checkIfFileExists(std::string filename) {
+	std::ifstream file(filename);
+	return file.good();
 }
