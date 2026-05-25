@@ -12,10 +12,10 @@
 int sendChunk(int clientSocket, char helperBuffer[], const char* const contentBuffer, int bytesCount);
 int sendFileContent(int clientSocket, char helperBuffer[], char* contentBuffer, std::string filename);
 
-int sendStatusCodeResponse(int clientSocket, int statusCode) {
+int sendStatusCodeResponse(int clientSocket, int statusCode, const char* const message) {
 	std::string response = std::format(
-		"HTTP/1.1 {}\r\n"
-		"Content-Length: 0\r\n\r\n", statusCode
+		"HTTP/1.1 {} {}\r\n"
+		"Content-Length: 0\r\n\r\n", statusCode, message
 	);
 	return send(clientSocket, response.c_str(), response.size(), 0);
 }
@@ -55,7 +55,7 @@ int sendHTMLResponse(int clientSocket, std::vector<std::string> resources) {
 	}
 	contentBytesSent += closingTableChunkBytesSent;
 
-	const char* const sumTagBuffer = "<p id=\"sum\"><p>\n";
+	const char* const sumTagBuffer = "<p id=\"sum\"></p>\n";
 	int sumTagBytesSent = sendChunk(clientSocket, helperBuffer, sumTagBuffer, strlen(sumTagBuffer));
 	if (sumTagBytesSent == -1) {
 		return -1;

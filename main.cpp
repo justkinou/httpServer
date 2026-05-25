@@ -9,7 +9,7 @@
 #include "http.h"
 #include <fstream>
 
-#define RECV_BUFFER_SIZE	256
+#define RECV_BUFFER_SIZE	1024
 
 std::vector<std::string> extractResources(char* resources);
 bool checkIfFileExists(std::string filename);
@@ -26,12 +26,22 @@ int main() {
 		std::cout << "Error when creating socket: " << std::strerror(errno) << std::endl;
 		return 1;
 	}
+	
+	int reuse = 1;
+	if (setsockopt(serverSocket, SOL_SOCKET, SO_REUSEADDR, (void *)&reuse, sizeof(reuse)) == -1) {
+		std::cout << "Error when setting socket options: " << std::strerror(errno) << std::endl;
+		close(serverSocket);
+		return 1;
+	}
+
 	if (bind(serverSocket, (struct sockaddr*)&addr, sizeof(addr)) == -1) {
 		std::cout << "Error when binding socket: " << std::strerror(errno) << std::endl;
+		close(serverSocket);
 		return 1;
 	}
 	if (listen(serverSocket, 5) == -1) {
 		std::cout << "Error when listening on socket: " << std::strerror(errno) << std::endl;
+		close(serverSocket);
 		return 1;
 	}
 
@@ -54,20 +64,44 @@ int main() {
 
 		char* method = buffer;
 		char* methodEnd = strchr(buffer, ' ');
+		if (methodEnd == nullptr) {
+			std::cout << "Error when parsing request" << std::endl;
+			if (sendStatusCodeResponse(clientSocket, 400, "Bad Request") == -1) {
+				std::cout << "Error when sending status code response: " << std::strerror(errno) << std::endl;
+			}
+			close(clientSocket);
+			continue;
+		}
 		*methodEnd = '\0';
 
 		char* resources = methodEnd + 2;
 		char* resourcesEnd = strchr(resources, ' ');
+		if (resourcesEnd == nullptr) {
+			std::cout << "Error when parsing request" << std::endl;
+			if (sendStatusCodeResponse(clientSocket, 400, "Bad Request") == -1) {
+				std::cout << "Error when sending status code response: " << std::strerror(errno) << std::endl;
+			}
+			close(clientSocket);
+			continue;
+		}
 		*resourcesEnd = '\0';
 
 		char* version = resourcesEnd + 1;
 		char* versionEnd = strchr(version, '\r');
+		if (versionEnd == nullptr) {
+			std::cout << "Error when parsing request" << std::endl;
+			if (sendStatusCodeResponse(clientSocket, 400, "Bad Request") == -1) {
+				std::cout << "Error when sending status code response: " << std::strerror(errno) << std::endl;
+			}
+			close(clientSocket);
+			continue;
+		}
 		*versionEnd = '\0';
 
 		std::cout << "Request received: " << method << " /" << resources << " " << version << std::endl;
 
 		if (strcmp(method, "GET") != 0) {
-			if (sendStatusCodeResponse(clientSocket, 405) == -1) {
+			if (sendStatusCodeResponse(clientSocket, 405, "Method Not Allowed") == -1) {
 				std::cout << "Error when sending status code response: " << std::strerror(errno) << std::endl;
 			}
 			close(clientSocket);
@@ -77,7 +111,7 @@ int main() {
 		if (strcmp(resources, "index.js") == 0) {
 			std::string resource = std::format("data/{}", resources);
 			if (!checkIfFileExists(resource)) {
-				if (sendStatusCodeResponse(clientSocket, 404) == -1) {
+				if (sendStatusCodeResponse(clientSocket, 404, "Not Found") == -1) {
 					std::cout << "Error when sending status code response: " << std::strerror(errno) << std::endl;
 				}
 			} else {
@@ -91,7 +125,7 @@ int main() {
 
 		std::vector<std::string> resourcesVector = extractResources(resources);
 		if (resourcesVector.empty()) {
-			if (sendStatusCodeResponse(clientSocket, 404) == -1) {
+			if (sendStatusCodeResponse(clientSocket, 404, "Not Found") == -1) {
 				std::cout << "Error when sending status code response: " << std::strerror(errno) << std::endl;
 			}
 			close(clientSocket);
@@ -105,6 +139,7 @@ int main() {
 	}
 
 	close(serverSocket);
+	std::cout << "Server shut down" << std::endl;
 	return 0;
 }
 
